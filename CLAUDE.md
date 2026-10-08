@@ -38,6 +38,10 @@ MQTT Panel is a web application that monitors MQTT topics and displays their cur
   - Background Color: Table row background color (28-color palette)
   - Text Color: Table row text color (28-color palette)
 - **Wildcard Value (`*`)**: Set payload value to `*` to define default colors for unmatched payloads
+- **Numeric Rules**: A payload value may be `>25`, `>=25`, `<10`, `<=10`, or `10..20` (inclusive; decimals and negatives allowed), parsed by `parsePayloadRule`
+  - `resolveTopicDisplay` order: exact string match, then rules in row order (first match), then `*`; rules are skipped when the payload is not a finite number
+  - Display text: a rule row whose display equals its value shows the payload; `{value}` in any display text is replaced by the payload
+  - Rules and `*` are excluded from tile-click cycling and the quick publish menu (`isPublishableValue`)
 - **Reusing Payload Values** (topic modal, next to "Add Payload Value"):
   - "Copy from...": Dropdown listing saved presets and other topics that have payload values; choosing one replaces the rows of the form (asks first if rows are filled in). Nothing is stored until the topic is saved
   - "Save as preset": Saves the current rows under a name (asks before overwriting an existing name)
@@ -270,6 +274,7 @@ Configuration data is saved to localStorage in the following format:
 - **List View**: Traditional table display with all topic details
 - **Tile View**: Grid-based display optimized for 4:3 aspect ratio
   - Shows only Label and Display text
+  - Tile labels are rendered as text with `/` turned into a line break (list view shows the label unchanged)
   - Click tiles to publish next value
   - Per-topic visibility control
   - Dynamic font sizing based on tile dimensions
@@ -326,6 +331,8 @@ This is a single-file MQTT application with the following development guidelines
 - Automatic reconnect with a single mqtt.js client and three-state connection indicator
 - Topic browser for discovering broker topics (bulk add and single pick)
 - Payload value presets and copy from another topic in the topic modal
+- Numeric comparison and range rules for payload values
+- Tile labels break lines at `/`
 - HTTPS-compatible with automatic WSS protocol selection
 - Client status reporting with will message support
 - 28-color palette for background and text colors

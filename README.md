@@ -100,6 +100,11 @@ Payload values are displayed in a compact table format for easy configuration.
 
 > **Default colors**: First payload uses Teal/White (#20c997/#ffffff), subsequent payloads use Red/White (#ff0000/#ffffff)
 
+> **Numeric rules**: A payload value can also be a comparison or a range: `>25`, `>=25`, `<10`, `<=10`, `10..20` (both ends included; decimals and negative numbers are allowed). Rules apply only when the received payload is a number.
+> Evaluation order: exact match first, then the rules from top to bottom (the first match wins), then `*`. Put narrower rules above wider ones, e.g. `<10`, `<20`, `*`.
+> A rule row with no Display Text shows the received payload. `{value}` in a Display Text is replaced by the received payload, e.g. `Warm ({value})`.
+> Rules and `*` are not offered by tile clicks or quick publish, since they are not values to send.
+
 #### Reusing Payload Value Settings
 
 You do not have to enter the same payload values for every topic.
@@ -130,6 +135,7 @@ Nothing changes in the topic until you click **Save**. A copy is a snapshot: lat
 #### Tile View
 - Grid-based layout optimized for 4:3 aspect ratio
 - Shows only Label and Display text
+- A `/` in the label starts a new line on the tile (`Living/Light` becomes two lines); list view shows the label unchanged
 - **Click Tile**: Publish next payload value (cycles through values)
 - Automatically calculates optimal grid size
 - Per-topic visibility control

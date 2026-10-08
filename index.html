@@ -2232,18 +2232,72 @@
         }
 
         // UI rendering
+        // Numeric rules in the Payload Value column: ">25", ">=25", "<10", "<=10", "10..20"
+        function parsePayloadRule(value) {
+            const text = String(value === null || value === undefined ? '' : value).trim();
+            let m = text.match(/^(>=|<=|>|<)\s*(-?\d+(?:\.\d+)?)$/);
+            if (m) {
+                return { op: m[1], a: parseFloat(m[2]) };
+            }
+            m = text.match(/^(-?\d+(?:\.\d+)?)\s*\.\.\s*(-?\d+(?:\.\d+)?)$/);
+            if (m) {
+                return { op: '..', a: parseFloat(m[1]), b: parseFloat(m[2]) };
+            }
+            return null;
+        }
+
+        function ruleMatches(rule, n) {
+            switch (rule.op) {
+                case '>': return n > rule.a;
+                case '>=': return n >= rule.a;
+                case '<': return n < rule.a;
+                case '<=': return n <= rule.a;
+                case '..': return n >= rule.a && n <= rule.b;
+                default: return false;
+            }
+        }
+
+        function payloadNumber(payload) {
+            if (payload === null || payload === undefined) return null;
+            const text = String(payload).trim();
+            if (text === '') return null;
+            const n = Number(text);
+            return Number.isFinite(n) ? n : null;
+        }
+
+        // Rules and the wildcard are matched against received payloads; they are not values to publish
+        function isPublishableValue(value) {
+            return value !== '*' && parsePayloadRule(value) === null;
+        }
+
         function resolveTopicDisplay(topic) {
             const payloadValues = topic.payloadValues || [];
-            const currentPayloadValue = payloadValues.find(pv => pv.value === topic.currentPayload);
-            // Fallback to wildcard (*) if no exact match
-            const effectivePayloadValue = currentPayloadValue || payloadValues.find(pv => pv.value === '*');
+            const payload = topic.currentPayload;
+            const currentPayloadValue = payloadValues.find(pv => pv.value === payload);
 
-            // Use jsonDisplayText if available, otherwise use payload value display or current payload
+            // Exact match first, then numeric rules in row order, then the wildcard (*)
+            let ruleValue = null;
+            if (!currentPayloadValue) {
+                const n = payloadNumber(payload);
+                if (n !== null) {
+                    ruleValue = payloadValues.find(pv => {
+                        const rule = parsePayloadRule(pv.value);
+                        return rule !== null && ruleMatches(rule, n);
+                    }) || null;
+                }
+            }
+            const matched = currentPayloadValue || ruleValue;
+            const effectivePayloadValue = matched || payloadValues.find(pv => pv.value === '*');
+
+            // Use jsonDisplayText if available, otherwise the matched display text or the payload itself.
+            // A rule row without its own display text shows the payload; {value} inserts the payload.
             let displayText;
             if (topic.jsonDisplayText) {
                 displayText = topic.jsonDisplayText;
+            } else if (matched && matched.display && !(ruleValue && matched.display === matched.value)) {
+                displayText = matched.display.split('{value}').join(payload === null || payload === undefined ? '' : payload);
             } else {
-                displayText = currentPayloadValue ? currentPayloadValue.display : (topic.currentPayload || '');
+                displayText = payload || '';
             }
 
             return {
@@ -2374,8 +2428,9 @@
             payloadMenuItems.innerHTML = '';
 
             // Add payload value options if available
-            if (topic.payloadValues && topic.payloadValues.length > 0) {
-                topic.payloadValues.forEach(pv => {
+            const publishable = (topic.payloadValues || []).filter(pv => isPublishableValue(pv.value));
+            if (publishable.length > 0) {
+                publishable.forEach(pv => {
                     const item = document.createElement('div');
                     item.className = 'context-menu-item';
                     item.textContent = `Publish: ${pv.display || pv.value}`;
@@ -2980,7 +3035,7 @@
                 tile.style.color = textColor;
 
                 tile.innerHTML = `
-                    <div class="tile-label">${topic.label}</div>
+                    <div class="tile-label">${escapeHtml(topic.label).split('/').join('<br>')}</div>
                     <div class="tile-display">${displayText}</div>
                 `;
 
@@ -3069,7 +3124,7 @@
             const topic = topics[topicIndex];
             if (!topic || !mqttClient || !mqttClient.connected) return;
 
-            const values = topic.payloadValues.map(pv => pv.value);
+            const values = topic.payloadValues.map(pv => pv.value).filter(isPublishableValue);
             if (values.length === 0) return;
 
             // Find current value index
