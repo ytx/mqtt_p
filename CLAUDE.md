@@ -74,6 +74,10 @@ MQTT Panel is a web application that monitors MQTT topics and displays their cur
   - Manual Disconnect stops reconnecting until Connect is clicked or the page is reloaded
   - Browser `online` event and tab becoming visible trigger an immediate retry
 - **Status Indicator**: Fixed position indicator (top-right corner) with three states: connected (green), reconnecting (yellow), disconnected (red). All updates go through `setConnectionState`
+- **Connection Status Topic**: Settings → Client Status → "Add connection status topic" inserts a topic named `$panel/connection` (`PANEL_CONNECTION_TOPIC`) at the top of the list with payload values `connected` / `reconnecting` / `disconnected` (green / yellow / red defaults, label "Broker"); the button is disabled once it exists
+  - `setConnectionState` writes the state into every topic with that name (`updateConnectionStatusTopics`), also after remote config, import, and duplicate
+  - `isPanelTopic(name)` excludes it from subscribing, broker messages, tile-click publish, quick publish, inline edit, and topic browser bulk add; its name is read-only in the topic modal
+  - It is part of the topics config (remote sync, export) like any other topic; `currentPayload` is runtime state and is recomputed on load
 - **Real-time Updates**: Live payload value updates and color changes
 - **HTTPS Compatibility**: When accessing via HTTPS, WebSocket connections automatically use WSS (secure WebSocket)
   - Note: MQTT broker must support WSS connections for HTTPS deployments
@@ -333,6 +337,7 @@ This is a single-file MQTT application with the following development guidelines
 - Payload value presets and copy from another topic in the topic modal
 - Numeric comparison and range rules for payload values
 - Tile labels break lines at `/`
+- Connection status topic (`$panel/connection`) driven by the panel's own connection state
 - HTTPS-compatible with automatic WSS protocol selection
 - Client status reporting with will message support
 - 28-color palette for background and text colors

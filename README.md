@@ -18,6 +18,7 @@ A modern, single-file MQTT monitoring panel with dark mode, drag & drop reorderi
 - **Auto-connect** - Automatic MQTT connection on startup
 - **Auto-reconnect** - Retries every 5 seconds until the broker is reachable, even if it was down at startup
 - **Topic Browser** - Discover topics on the broker and add them in bulk
+- **Connection Status Topic** - A topic that shows this panel's connection state as a tile or row
 - **Auto-save** - All settings saved automatically to localStorage
 - **Tile View** - Grid-based display optimized for 4:3 aspect ratio with click-to-publish
 - **Fullscreen Mode** - Immersive fullscreen experience with dedicated control bar
@@ -159,6 +160,8 @@ The indicator in the top-right corner and the control bar background show the co
 - **Green indicator**: Connected
 - **Yellow indicator and control bar**: Connecting or reconnecting; the panel retries every 5 seconds
 - **Red indicator and control bar**: Disconnected; no connection settings, or **Disconnect** was clicked
+
+For a display that is visible from a distance, add the **connection status topic**: **Settings** → **Client Status** → **Add connection status topic**. It adds a topic named `$panel/connection` whose value follows the panel's connection state (`connected`, `reconnecting`, `disconnected`) with green, yellow, and red defaults. Edit its label, texts, and colors like any other topic, drag it to another position, or delete it. The value is set by the panel itself: it is never subscribed, never published, and clicking its tile does nothing.
 
 ## Configuration Examples
 

@@ -926,6 +926,10 @@
                                     <input type="text" class="form-control" id="awayPayload" value="away">
                                 </div>
                             </form>
+                            <hr>
+                            <h6>Connection Status Topic</h6>
+                            <p class="small">Adds a topic named <code>$panel/connection</code> whose value follows this panel's connection state (connected, reconnecting, disconnected). It is shown like any other topic and can be edited, reordered, and deleted.</p>
+                            <button type="button" class="btn btn-outline-primary" id="addConnectionTopicBtn">Add connection status topic</button>
                         </div>
                         <div class="tab-pane fade" id="fontSizeTab">
                             <p class="text-muted small">Configure font size for tile view. Sizes are calculated as a percentage of tile dimensions.</p>
@@ -1107,6 +1111,14 @@
         let currentTopicIndex = -1;
         let selectedRow = null;
         let reconnectWaiting = false; // True while mqtt.js waits between reconnect attempts
+        let connectionState = 'disconnected'; // 'connected' | 'reconnecting' | 'disconnected'
+
+        // The connection status topic is maintained by the panel itself and never touches the broker
+        const PANEL_CONNECTION_TOPIC = '$panel/connection';
+
+        function isPanelTopic(name) {
+            return name === PANEL_CONNECTION_TOPIC;
+        }
         let ignoreNextTopicsMessage = false; // Ignore echo of own publish
         let lastPublishedTopicsJson = null; // Track last published config for diff
 
@@ -1208,6 +1220,8 @@
 
             // Settings save
             document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+            document.getElementById('addConnectionTopicBtn').addEventListener('click', addConnectionStatusTopic);
+            document.getElementById('settingsModal').addEventListener('show.bs.modal', updateAddConnectionTopicButton);
 
             // Topic modal
             document.getElementById('saveTopicBtn').addEventListener('click', saveTopic);
@@ -1299,12 +1313,57 @@
         // MQTT connection management
         function setConnectionState(state) {
             // state: 'connected' | 'reconnecting' | 'disconnected'
+            connectionState = state;
             document.getElementById('connectionStatus').className = 'status-indicator status-' + state;
             const controlBar = document.getElementById('tileControlBar');
             controlBar.classList.toggle('disconnected', state === 'disconnected');
             controlBar.classList.toggle('reconnecting', state === 'reconnecting');
             // The browser shows a notice while not connected
             scheduleBrowserRender();
+            updateConnectionStatusTopics();
+        }
+
+        // Connection status topic: value follows connectionState, nothing is published or subscribed
+        function updateConnectionStatusTopics() {
+            let changed = false;
+            topics.forEach(topic => {
+                if (isPanelTopic(topic.name) && topic.currentPayload !== connectionState) {
+                    topic.currentPayload = connectionState;
+                    changed = true;
+                }
+            });
+            if (changed) {
+                renderCurrentView();
+            }
+        }
+
+        function addConnectionStatusTopic() {
+            if (topics.some(t => isPanelTopic(t.name))) return;
+
+            topics.unshift({
+                label: 'Broker',
+                name: PANEL_CONNECTION_TOPIC,
+                showInTileView: true,
+                jsonPathValue: null,
+                jsonPathDisplay: null,
+                payloadValues: [
+                    { value: 'connected', display: 'Connected', backgroundColor: '#28a745', textColor: '#ffffff' },
+                    { value: 'reconnecting', display: 'Reconnecting', backgroundColor: '#ffc107', textColor: '#000000' },
+                    { value: 'disconnected', display: 'Disconnected', backgroundColor: '#dc3545', textColor: '#ffffff' }
+                ],
+                currentPayload: connectionState
+            });
+            saveTopics();
+            publishTopicsConfig();
+            renderCurrentView();
+            updateAddConnectionTopicButton();
+        }
+
+        function updateAddConnectionTopicButton() {
+            const button = document.getElementById('addConnectionTopicBtn');
+            const exists = topics.some(t => isPanelTopic(t.name));
+            button.disabled = exists;
+            button.textContent = exists ? 'Connection status topic added' : 'Add connection status topic';
         }
 
         function connectMQTT() {
@@ -1435,7 +1494,7 @@
             if (!mqttClient) return;
 
             topics.forEach(topic => {
-                if (topic.name) {
+                if (topic.name && !isPanelTopic(topic.name)) {
                     mqttClient.subscribe(topic.name);
                 }
             });
@@ -1728,7 +1787,7 @@
 
         function addSelectedBrowserTopics() {
             const registered = new Set(topics.map(t => t.name));
-            const names = Array.from(browserSelected).filter(name => !registered.has(name)).sort();
+            const names = Array.from(browserSelected).filter(name => !registered.has(name) && !isPanelTopic(name)).sort();
             if (names.length === 0) return;
 
             names.forEach(name => {
@@ -1867,6 +1926,7 @@
 
             topics = incoming;
             subscribeToTopics();
+            updateConnectionStatusTopics();
 
             // Save without publishing back (avoid infinite loop)
             localStorage.setItem('mqttPanelTopics', JSON.stringify(topics));
@@ -1887,6 +1947,8 @@
         }
 
         function handleMessage(topic, payload, retain) {
+            if (isPanelTopic(topic)) return;
+
             if (browserActive) {
                 collectBrowserMessage(topic, payload, retain);
             }
@@ -1934,6 +1996,11 @@
             // Reset form
             document.getElementById('topicForm').reset();
             document.getElementById('payloadValues').innerHTML = '';
+
+            // The reserved name of the connection status topic cannot be changed
+            const panelTopic = !!(topicData && isPanelTopic(topicData.name));
+            document.getElementById('topicName').readOnly = panelTopic;
+            document.getElementById('topicBrowseBtn').disabled = panelTopic;
 
             if (topicData) {
                 // Edit mode
@@ -2225,9 +2292,10 @@
             publishTopicsConfig();
             renderCurrentView();
 
-            if (mqttClient && mqttClient.connected) {
+            if (mqttClient && mqttClient.connected && !isPanelTopic(topicData.name)) {
                 mqttClient.subscribe(topicData.name);
             }
+            updateConnectionStatusTopics();
 
             bootstrap.Modal.getInstance(document.getElementById('topicModal')).hide();
         }
@@ -2429,7 +2497,7 @@
             payloadMenuItems.innerHTML = '';
 
             // Add payload value options if available
-            const publishable = (topic.payloadValues || []).filter(pv => isPublishableValue(pv.value));
+            const publishable = isPanelTopic(topic.name) ? [] : (topic.payloadValues || []).filter(pv => isPublishableValue(pv.value));
             if (publishable.length > 0) {
                 publishable.forEach(pv => {
                     const item = document.createElement('div');
@@ -2498,9 +2566,10 @@
                 saveTopics();
                 publishTopicsConfig();
                 renderTopics();
+                updateConnectionStatusTopics();
 
                 // Auto-subscribe if connected
-                if (mqttClient && mqttClient.connected && duplicatedTopic.name) {
+                if (mqttClient && mqttClient.connected && duplicatedTopic.name && !isPanelTopic(duplicatedTopic.name)) {
                     mqttClient.subscribe(duplicatedTopic.name);
                 }
 
@@ -2512,7 +2581,7 @@
 
         function publishPayloadValue(topicIndex, value) {
             const topic = topics[topicIndex];
-            if (!topic || !mqttClient || !mqttClient.connected) return;
+            if (!topic || isPanelTopic(topic.name) || !mqttClient || !mqttClient.connected) return;
 
             // Update current payload and publish with retain
             topic.currentPayload = value;
@@ -2617,6 +2686,7 @@
                     publishTopicsConfig();
                     renderCurrentView();
                     subscribeToTopics();
+                    updateConnectionStatusTopics();
                 }
                 if (data.presets) {
                     presets = normalizePresets(data.presets);
@@ -2708,7 +2778,7 @@
         // Payload editing functions
         function showPayloadEditor(cell, topicIndex) {
             const topic = topics[topicIndex];
-            if (!topic) return;
+            if (!topic || isPanelTopic(topic.name)) return;
 
             // Prevent multiple editors
             if (cell.querySelector('.payload-edit-container')) return;
@@ -3123,7 +3193,7 @@
 
         function publishNextValue(topicIndex) {
             const topic = topics[topicIndex];
-            if (!topic || !mqttClient || !mqttClient.connected) return;
+            if (!topic || isPanelTopic(topic.name) || !mqttClient || !mqttClient.connected) return;
 
             const values = topic.payloadValues.map(pv => pv.value).filter(isPublishableValue);
             if (values.length === 0) return;
