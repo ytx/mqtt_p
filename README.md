@@ -214,13 +214,18 @@ Every message published by MQTT Panel uses the retain flag, so the broker keeps 
 1. **Settings** → **"Data Management"** tab
 2. Click **"Export"**
 3. Copy the JSON configuration
-4. Save to file for backup
+
+Or click **"Download file"** to save the same JSON as `mqtt-panel-config-YYYYMMDD-HHMMSS.json`.
 
 ### Import Configuration
 1. **Settings** → **"Data Management"** tab
 2. Paste JSON configuration in text area
 3. Click **"Import"**
 4. Configuration is automatically applied
+
+Or click **"Load file"** and choose a JSON file. Its content is put in the text area and is not applied until you click **"Import"**.
+
+The exported JSON includes the MQTT password in plain text.
 
 The exported JSON contains topics, payload value presets, and settings. Importing JSON that has a `presets` list replaces the saved presets; JSON without it leaves them unchanged.
 

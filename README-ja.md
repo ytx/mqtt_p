@@ -214,13 +214,18 @@ MQTT Panelがパブリッシュするメッセージにはすべてリテイン�
 1. **Settings** → **「Data Management」**タブ
 2. **「Export」**をクリック
 3. JSON設定をコピー
-4. バックアップ用にファイルに保存
+
+または **「Download file」** をクリックすると、同じJSONを `mqtt-panel-config-YYYYMMDD-HHMMSS.json` として保存できます。
 
 ### 設定のインポート
 1. **Settings** → **「Data Management」**タブ
 2. テキストエリアにJSON設定を貼り付け
 3. **「Import」**をクリック
 4. 設定が自動的に適用される
+
+または **「Load file」** をクリックしてJSONファイルを選びます。内容はテキストエリアに読み込まれ、**「Import」** を押すまで反映されません。
+
+エクスポートしたJSONには、MQTTのパスワードが平文で含まれます。
 
 エクスポートしたJSONには、トピック、ペイロード値のプリセット、設定が含まれます。`presets` を含むJSONをインポートすると保存済みのプリセットが置き換わり、含まないJSONではプリセットは変わりません。
 

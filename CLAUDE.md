@@ -122,6 +122,8 @@ MQTT Panel is a web application that monitors MQTT topics and displays their cur
 - **Auto-save**: All settings saved to localStorage automatically
 - **Export**: Full configuration export to JSON format
 - **Import**: JSON configuration import with backward compatibility
+- **File Export/Import**: "Download file" (`downloadDataFile`) runs the export and saves it as `mqtt-panel-config-YYYYMMDD-HHMMSS.json`; "Load file" (`loadDataFile`) reads a chosen JSON file into the text area only, and "Import" applies it
+- **Import Errors**: The alert shows the cause (JSON syntax error, validation error); the top level must be an object
 - **Presets in Export/Import**: Export includes `presets`; import replaces saved presets only when the JSON has a `presets` array (invalid entries and presets without payload values are dropped)
 - **Legacy Data**: `normalizeTopic` removes fields of the removed functions (`functionType`, `functionEnabled`, `transferTopic`, `convertTopic`, `convertDefault`, `cycleNextPayload`, `cyclePrevPayload`, `schedules`, `timer*`, `convertValue`) on localStorage load, import, and remote config receive
 - **Payload Editing**: Click-to-edit payload values with direct MQTT publish

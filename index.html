@@ -950,10 +950,14 @@
                             <div class="mb-3">
                                 <button type="button" class="btn btn-outline-primary" id="exportBtn">Export</button>
                                 <button type="button" class="btn btn-outline-success" id="importBtn">Import</button>
+                                <button type="button" class="btn btn-outline-primary ms-3" id="downloadFileBtn"><i class="bi bi-download"></i> Download file</button>
+                                <button type="button" class="btn btn-outline-success" id="loadFileBtn"><i class="bi bi-upload"></i> Load file</button>
+                                <input type="file" id="importFileInput" accept=".json,application/json" class="d-none">
                             </div>
                             <div class="mb-3">
                                 <label for="dataTextArea" class="form-label">Configuration Data</label>
                                 <textarea class="form-control" id="dataTextArea" rows="10"></textarea>
+                                <div class="form-text">"Load file" only fills this box. Click "Import" to apply it. Exported data contains the MQTT password.</div>
                             </div>
                         </div>
                     </div>
@@ -1260,6 +1264,11 @@
             // Export/Import
             document.getElementById('exportBtn').addEventListener('click', exportData);
             document.getElementById('importBtn').addEventListener('click', importData);
+            document.getElementById('downloadFileBtn').addEventListener('click', downloadDataFile);
+            document.getElementById('loadFileBtn').addEventListener('click', () => {
+                document.getElementById('importFileInput').click();
+            });
+            document.getElementById('importFileInput').addEventListener('change', loadDataFile);
 
             // Context menu
             document.addEventListener('click', hideContextMenu);
@@ -2670,9 +2679,44 @@
             document.getElementById('dataTextArea').value = JSON.stringify(data, null, 2);
         }
 
+        function downloadDataFile() {
+            exportData();
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+            const blob = new Blob([document.getElementById('dataTextArea').value], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `mqtt-panel-config-${stamp}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function loadDataFile(event) {
+            const input = event.target;
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                document.getElementById('dataTextArea').value = reader.result;
+            };
+            reader.onerror = () => {
+                alert('Failed to read file: ' + file.name);
+            };
+            reader.readAsText(file);
+            // Allow choosing the same file again
+            input.value = '';
+        }
+
         function importData() {
             try {
                 const data = JSON.parse(document.getElementById('dataTextArea').value);
+                if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                    throw new Error('Top level must be an object with "topics", "presets", or "settings"');
+                }
                 if (data.presets !== undefined && !Array.isArray(data.presets)) {
                     throw new Error('"presets" must be an array');
                 }
@@ -2698,7 +2742,7 @@
                 }
                 alert('Data imported successfully');
             } catch (error) {
-                alert('Invalid data format');
+                alert('Invalid data format: ' + error.message);
             }
         }
 
